@@ -435,6 +435,49 @@ app.get('/register', (req, res, next) => {
     );
 });
 
+// форма пошуку SearchForm.html
+app.get('/search', (req, res, next) => {
+    res.sendFile(
+        path.join(__dirname, 'public', 'SearchForm.html'),
+        error => {
+            if (error) {
+                next(
+                    httpError(500, 'Cannot load search form')
+                );
+            }
+        }
+    );
+});
+
+app.post(
+    '/search',
+    requireType('application/x-www-form-urlencoded'),
+    formParser,
+    async (req, res) => {
+        const body = req.body ?? {};
+
+        const id = validateId(body.id);
+
+        if (
+            Object.hasOwn(body, 'includePhoto') &&
+            body.includePhoto !== 'on'
+        ) {
+            throw httpError(400, 'Invalid includePhoto value');
+        }
+
+        const item = await getItem(id);
+
+        const result = formatItem(item);
+
+        if (body.includePhoto !== 'on') {
+            delete result.photo_url;
+        }
+
+        res.json(result);
+    }
+);
+
+
 // Swagger UI
 
 

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Inventory Search</title>
+</head>
+
+<body>
+
+    <h1>Inventory Search</h1>
+
+    <form action="/search"
+          method="POST"
+          enctype="application/x-www-form-urlencoded">
+
+        <label for="id">ID:</label>
+
+        <input type="number"
+               id="id"
+               name="id"
+               min="1"
+               max="2147483647"
+               required>
+
+        <input type="checkbox"
+               id="includePhoto"
+               name="includePhoto">
+
+        <label for="includePhoto">
+            Include photo in description
+        </label>
+
+        <button type="submit">Search</button>
+
+    </form>
+
+    <p><a href="/register">Register a new item</a></p>
+
+</body>
+
+</html>
