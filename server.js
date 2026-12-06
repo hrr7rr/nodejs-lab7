@@ -482,7 +482,30 @@ app.post(
 
 
 // Обробка непідтримуваних методів
+app.all(
+    '/register',
+    methodNotAllowed('GET, HEAD, POST')
+);
 
+app.all(
+    '/search',
+    methodNotAllowed('GET, HEAD, POST')
+);
+
+app.all(
+    '/api/items',
+    methodNotAllowed('GET, HEAD')
+);
+
+app.all(
+    '/api/items/:id',
+    methodNotAllowed('GET, HEAD, PATCH, DELETE')
+);
+
+app.all(
+    '/api/items/:id/photo',
+    methodNotAllowed('GET, HEAD, PUT')
+);
 
 // Обробка помилок
 app.use((req, res) => {
@@ -491,7 +514,8 @@ app.use((req, res) => {
     });
 });
 
-app.use((error, req, res, next) => {
+ap
+p.use((error, req, res, next) => {
     if (res.headersSent) {
         return next(error);
     }
