@@ -400,6 +400,26 @@ app.put(
     }
 );
 
+// Видалення речі DELETE
+app.delete('/api/items/:id', async (req, res) => {
+    const id = validateId(req.params.id);
+
+    const item = await db.oneOrNone(
+        `DELETE FROM items
+         WHERE id = $1
+         RETURNING *`,
+        [id]
+    );
+
+    if (!item) {
+        throw httpError(404, 'Item not found');
+    }
+
+    await removePhoto(item.photo_filename);
+
+    res.status(204).end();
+});
+
 // HTML-форми
 
 
