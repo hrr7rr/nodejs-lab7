@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Inventory Registration</title>
+</head>
+
+<body>
+
+    <h2>Inventory Registration</h2>
+
+    <form method="post"
+          action="/register"
+          enctype="multipart/form-data">
+
+        <label for="inventory_name">Name:</label><br>
+
+        <input type="text"
+               id="inventory_name"
+               name="inventory_name"
+               maxlength="255"
+               required><br><br>
+
+        <label for="description">Description:</label><br>
+
+        <textarea id="description"
+                  name="description"
+                  rows="4"
+                  cols="50"></textarea><br><br>
+
+        <label for="photo">Photo:</label><br>
+
+        <input type="file"
+               id="photo"
+               name="photo"
+               accept="image/jpeg,image/png,image/webp"><br><br>
+
+        <button type="submit">Register</button>
+
+    </form>
+
+    <p><a href="/search">Search for an item</a></p>
+    <p><a href="/docs/">API documentation</a></p>
+
+</body>
+
+</html>

@@ -421,7 +421,19 @@ app.delete('/api/items/:id', async (req, res) => {
 });
 
 // HTML-форми
-
+// отримання форми реєстрації RegisterForm.html
+app.get('/register', (req, res, next) => {
+    res.sendFile(
+        path.join(__dirname, 'public', 'RegisterForm.html'),
+        error => {
+            if (error) {
+                next(
+                    httpError(500, 'Cannot load registration form')
+                );
+            }
+        }
+    );
+});
 
 // Swagger UI
 
