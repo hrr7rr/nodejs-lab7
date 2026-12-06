@@ -1,0 +1,385 @@
+openapi: 3.0.3
+
+info:
+  title: Inventory Service API
+  version: 1.0.0
+  description: API for managing inventory items and photos
+
+servers:
+  - url: /
+
+paths:
+  /register:
+    get:
+      summary: Get registration form
+      operationId: getRegistrationForm
+      responses:
+        '200':
+          $ref: '#/components/responses/HtmlResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      summary: Register a new item
+      operationId: registerItem
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - inventory_name
+              properties:
+                inventory_name:
+                  type: string
+                  minLength: 1
+                  maxLength: 255
+                description:
+                  type: string
+                  default: ''
+                photo:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG or WebP, up to 5 MiB
+      responses:
+        '201':
+          description: Item successfully registered
+          headers:
+            Location:
+              description: Path to the created item
+              schema:
+                type: string
+              example: /api/items/1
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMedia'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/items:
+    get:
+      summary: Get all inventory items
+      operationId: getItems
+      responses:
+        '200':
+          description: List of inventory items
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Item'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/items/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ItemId'
+
+    get:
+      summary: Get an item by ID
+      operationId: getItem
+      responses:
+        '200':
+          $ref: '#/components/responses/ItemResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    patch:
+      summary: Update item name or description
+      operationId: updateItem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateItem'
+      responses:
+        '200':
+          $ref: '#/components/responses/ItemResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMedia'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    delete:
+      summary: Delete an inventory item
+      operationId: deleteItem
+      responses:
+        '204':
+          description: Item successfully deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /api/items/{id}/photo:
+    parameters:
+      - $ref: '#/components/parameters/ItemId'
+
+    get:
+      summary: Get item photo
+      operationId: getPhoto
+      responses:
+        '200':
+          description: Item photo
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    put:
+      summary: Upload or replace item photo
+      operationId: replacePhoto
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - photo
+              properties:
+                photo:
+                  type: string
+                  format: binary
+                  description: JPEG, PNG or WebP, up to 5 MiB
+      responses:
+        '204':
+          description: Photo successfully replaced
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMedia'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /search:
+    get:
+      summary: Get search form
+      operationId: getSearchForm
+      responses:
+        '200':
+          $ref: '#/components/responses/HtmlResponse'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+    post:
+      summary: Search for an item by ID
+      operationId: searchItem
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              type: object
+              required:
+                - id
+              properties:
+                id:
+                  type: integer
+                  minimum: 1
+                  maximum: 2147483647
+                includePhoto:
+                  type: string
+                  enum:
+                    - 'on'
+      responses:
+        '200':
+          description: Item found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '413':
+          $ref: '#/components/responses/TooLarge'
+        '415':
+          $ref: '#/components/responses/UnsupportedMedia'
+        '500':
+          $ref: '#/components/responses/InternalError'
+
+  /docs/:
+    get:
+      summary: Get Swagger UI
+      operationId: getDocumentation
+      responses:
+        '200':
+          $ref: '#/components/responses/HtmlResponse'
+
+components:
+  parameters:
+    ItemId:
+      name: id
+      in: path
+      required: true
+      description: Unique inventory item identifier
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 2147483647
+
+  schemas:
+    Item:
+      type: object
+      required:
+        - id
+        - inventory_name
+        - description
+        - photo_url
+      properties:
+        id:
+          type: integer
+          example: 1
+        inventory_name:
+          type: string
+          example: Laptop
+        description:
+          type: string
+          example: Lenovo ThinkPad
+        photo_url:
+          type: string
+          nullable: true
+          example: /api/items/1/photo
+
+    UpdateItem:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        inventory_name:
+          type: string
+          minLength: 1
+          maxLength: 255
+        description:
+          type: string
+
+    SearchResult:
+      type: object
+      required:
+        - id
+        - inventory_name
+        - description
+      properties:
+        id:
+          type: integer
+        inventory_name:
+          type: string
+        description:
+          type: string
+        photo_url:
+          type: string
+          nullable: true
+          description: Included when includePhoto is on
+
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string
+          example: Item not found
+
+  responses:
+    HtmlResponse:
+      description: HTML page
+      content:
+        text/html:
+          schema:
+            type: string
+
+    ItemResponse:
+      description: Item information
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Item'
+
+    BadRequest:
+      description: Invalid request data
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    NotFound:
+      description: Item or photo not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    TooLarge:
+      description: Request body or photo is too large
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    UnsupportedMedia:
+      description: Unsupported request or image format
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    InternalError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+    MethodNotAllowed:
+      description: HTTP method is not supported
+      headers:
+        Allow:
+          schema:
+            type: string
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'

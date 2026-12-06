@@ -479,7 +479,26 @@ app.post(
 
 
 // Swagger UI
+const swaggerDocument = YAML.parse(
+    await readFile(
+        path.join(__dirname, 'openapi.yaml'),
+        'utf8'
+    )
+);
 
+app.all('/docs/', (req, res, next) => {
+    if (!['GET', 'HEAD'].includes(req.method)) {
+        return methodNotAllowed('GET, HEAD')(req, res);
+    }
+
+    next();
+});
+
+app.use(
+    '/docs',
+    swaggerUi.serve,
+    swaggerUi.setup(swaggerDocument)
+);
 
 // Обробка непідтримуваних методів
 app.all(
@@ -514,8 +533,7 @@ app.use((req, res) => {
     });
 });
 
-ap
-p.use((error, req, res, next) => {
+app.use((error, req, res, next) => {
     if (res.headersSent) {
         return next(error);
     }
