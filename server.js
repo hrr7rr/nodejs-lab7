@@ -246,6 +246,15 @@ app.post(
     }
 );
 
+//Отримання переліку речей GET /api/items
+app.get('/api/items', async (req, res) => {
+    const items = await db.any(
+        'SELECT * FROM items ORDER BY id'
+    );
+
+    res.json(items.map(formatItem));
+});
+
 // HTML-форми
 
 
