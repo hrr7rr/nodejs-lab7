@@ -353,6 +353,53 @@ app.get('/api/items/:id/photo', async (req, res, next) => {
     );
 });
 
+// Заміна фотографії PUT
+app.put(
+    '/api/items/:id/photo',
+    requireType('multipart/form-data'),
+    upload.single('photo'),
+    async (req, res) => {
+        const id = validateId(req.params.id);
+
+        if (!req.file) {
+            throw httpError(400, 'Photo is required');
+        }
+
+        const filename = await savePhoto(req.file);
+
+        let oldFilename;
+
+        try {
+            oldFilename = await db.tx(async t => {
+                const item = await t.oneOrNone(
+                    'SELECT * FROM items WHERE id = $1 FOR UPDATE',
+                    [id]
+                );
+
+                if (!item) {
+                    throw httpError(404, 'Item not found');
+                }
+
+                await t.none(
+                    `UPDATE items
+                     SET photo_filename = $1
+                     WHERE id = $2`,
+                    [filename, id]
+                );
+
+                return item.photo_filename;
+            });
+        } catch (error) {
+            await removePhoto(filename);
+            throw error;
+        }
+
+        await removePhoto(oldFilename);
+
+        res.status(204).end();
+    }
+);
+
 // HTML-форми
 
 
