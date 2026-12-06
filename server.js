@@ -325,6 +325,34 @@ app.patch(
     }
 );
 
+// Отримання фотографії GET /api/items//photo
+app.get('/api/items/:id/photo', async (req, res, next) => {
+    const id = validateId(req.params.id);
+
+    const item = await getItem(id);
+
+    if (!item.photo_filename) {
+        throw httpError(404, 'Photo not found');
+    }
+
+    res.sendFile(
+        item.photo_filename,
+        {
+            root: photoDir,
+            cacheControl: false,
+            lastModified: false,
+            acceptRanges: false
+        },
+        error => {
+            if (error) {
+                next(
+                    httpError(500, 'Cannot read photo')
+                );
+            }
+        }
+    );
+});
+
 // HTML-форми
 
 
