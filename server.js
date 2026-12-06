@@ -255,6 +255,15 @@ app.get('/api/items', async (req, res) => {
     res.json(items.map(formatItem));
 });
 
+// Отримання однієї речі GET /api/items/
+app.get('/api/items/:id', async (req, res) => {
+    const id = validateId(req.params.id);
+
+    const item = await getItem(id);
+
+    res.json(formatItem(item));
+});
+
 // HTML-форми
 
 
