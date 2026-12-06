@@ -264,6 +264,67 @@ app.get('/api/items/:id', async (req, res) => {
     res.json(formatItem(item));
 });
 
+// Зміна назви та опису PATCH
+app.patch(
+    '/api/items/:id',
+    requireType('application/json'),
+    jsonParser,
+    async (req, res) => {
+        const id = validateId(req.params.id);
+
+        const body = req.body;
+
+        if (
+            !body ||
+            typeof body !== 'object' ||
+            Array.isArray(body)
+        ) {
+            throw httpError(400, 'Invalid request body');
+        }
+
+        const keys = Object.keys(body);
+
+        if (
+            keys.length === 0 ||
+            keys.some(
+                key => ![
+                    'inventory_name',
+                    'description'
+                ].includes(key)
+            )
+        ) {
+            throw httpError(400, 'Invalid update fields');
+        }
+
+        const inventory_name = Object.hasOwn(
+            body, 'inventory_name'
+        )
+            ? validateName(body.inventory_name)
+            : null;
+
+        const description = Object.hasOwn(
+            body, 'description'
+        )
+            ? validateDescription(body.description)
+            : null;
+
+        const item = await db.oneOrNone(
+            `UPDATE items
+             SET inventory_name = COALESCE($1, inventory_name),
+                 description = COALESCE($2, description)
+             WHERE id = $3
+             RETURNING *`,
+            [inventory_name, description, id]
+        );
+
+        if (!item) {
+            throw httpError(404, 'Item not found');
+        }
+
+        res.json(formatItem(item));
+    }
+);
+
 // HTML-форми
 
 
