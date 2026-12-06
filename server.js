@@ -2,8 +2,19 @@ import express from 'express';
 import dotenv from 'dotenv';
 import pgPromise from 'pg-promise';
 import { Command } from 'commander';
-import { mkdir } from 'node:fs/promises';
+import multer from 'multer';
+import { randomUUID } from 'node:crypto';
+import {
+    mkdir,
+    writeFile,
+    unlink,
+    readFile
+} from 'node:fs/promises';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { fileTypeFromBuffer } from 'file-type';
+import swaggerUi from 'swagger-ui-express';
+import YAML from 'yaml';
 
 dotenv.config();
 
@@ -34,6 +45,258 @@ const db = pgp(process.env.DATABASE_URL);
 
 const app = express();
 
+const __dirname = path.dirname(
+    fileURLToPath(import.meta.url)
+);
+
+const jsonParser = express.json({
+    limit: '100kb'
+});
+
+const formParser = express.urlencoded({
+    extended: false,
+    limit: '100kb'
+});
+
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+        fileSize: 5 * 1024 * 1024,
+        fields: 10,
+        files: 1
+    }
+});
+
+// Допоміжні функції
+function httpError(status, message) {
+    const error = new Error(message);
+    error.status = status;
+    return error;
+}
+
+function requireType(type) {
+    return (req, res, next) => {
+        const contentType = req.get('Content-Type')
+            ?.split(';')[0].trim().toLowerCase();
+
+        if (contentType !== type) {
+            return next(
+                httpError(415, `Expected ${type}`)
+            );
+        }
+
+        next();
+    };
+}
+
+function validateId(value) {
+    const id = Number(value);
+
+    if (
+        !/^[1-9]\d*$/.test(String(value)) ||
+        !Number.isInteger(id) ||
+        id > 2147483647
+    ) {
+        throw httpError(400, 'Invalid item ID');
+    }
+
+    return id;
+}
+
+function validateName(value) {
+    if (
+        typeof value !== 'string' ||
+        value.trim().length === 0 ||
+        value.trim().length > 255
+    ) {
+        throw httpError(400, 'Invalid inventory name');
+    }
+
+    return value.trim();
+}
+
+function validateDescription(value) {
+    if (typeof value !== 'string') {
+        throw httpError(400, 'Invalid description');
+    }
+
+    return value;
+}
+
+function formatItem(item) {
+    return {
+        id: item.id,
+        inventory_name: item.inventory_name,
+        description: item.description,
+        photo_url: item.photo_filename
+            ? `/api/items/${item.id}/photo`
+            : null
+    };
+}
+
+async function getItem(id) {
+    const item = await db.oneOrNone(
+        'SELECT * FROM items WHERE id = $1',
+        [id]
+    );
+
+    if (!item) {
+        throw httpError(404, 'Item not found');
+    }
+
+    return item;
+}
+
+async function savePhoto(file) {
+    let type;
+
+    try {
+        type = await fileTypeFromBuffer(file.buffer);
+    } catch {
+        throw httpError(415, 'Invalid image file');
+    }
+
+    const allowed = [
+        'image/jpeg',
+        'image/png',
+        'image/webp'
+    ];
+
+    if (!type || !allowed.includes(type.mime)) {
+        throw httpError(415, 'Unsupported image format');
+    }
+
+    const filename = `${randomUUID()}.${type.ext}`;
+
+    await writeFile(
+        path.join(photoDir, filename),
+        file.buffer,
+        { flag: 'wx' }
+    );
+
+    return filename;
+}
+
+async function removePhoto(filename) {
+    if (!filename) {
+        return;
+    }
+
+    try {
+        await unlink(path.join(photoDir, filename));
+    } catch (error) {
+        if (error.code !== 'ENOENT') {
+            throw error;
+        }
+    }
+}
+
+function methodNotAllowed(methods) {
+    return (req, res) => {
+        res.set('Allow', methods);
+
+        res.status(405).json({
+            error: 'Method not allowed'
+        });
+    };
+}
+
+// Маршрути API
+// Реєстрація нової речі POST /register
+app.post(
+    '/register',
+    requireType('multipart/form-data'),
+    upload.single('photo'),
+    async (req, res) => {
+        const body = req.body ?? {};
+
+        const inventory_name = validateName(
+            body.inventory_name
+        );
+
+        const description = validateDescription(
+            body.description ?? ''
+        );
+
+        let filename = null;
+
+        if (req.file) {
+            filename = await savePhoto(req.file);
+        }
+
+        let item;
+
+        try {
+            item = await db.one(
+                `INSERT INTO items
+                    (inventory_name, description, photo_filename)
+                 VALUES ($1, $2, $3)
+                 RETURNING *`,
+                [inventory_name, description, filename]
+            );
+        } catch (error) {
+            await removePhoto(filename);
+            throw error;
+        }
+
+        res
+            .status(201)
+            .location(`/api/items/${item.id}`)
+            .json(formatItem(item));
+    }
+);
+
+// HTML-форми
+
+
+// Swagger UI
+
+
+// Обробка непідтримуваних методів
+
+
+// Обробка помилок
+app.use((req, res) => {
+    res.status(404).json({
+        error: 'Route not found'
+    });
+});
+
+app.use((error, req, res, next) => {
+    if (res.headersSent) {
+        return next(error);
+    }
+
+    let status = error.status || 500;
+
+    if (error instanceof multer.MulterError) {
+        status = error.code === 'LIMIT_FILE_SIZE' ||
+                 error.code === 'LIMIT_FIELD_VALUE'
+            ? 413
+            : 400;
+    }
+
+    if (
+        !Number.isInteger(status) ||
+        status < 400 ||
+        status > 599
+    ) {
+        status = 500;
+    }
+
+    if (status === 500) {
+        console.error(error);
+    }
+
+    res.status(status).json({
+        error: status === 500
+            ? 'Internal server error'
+            : error.message
+    });
+});
+
+// Запуск сервера
+
 try {
     await db.one('SELECT 1 AS connected');
 
@@ -43,6 +306,7 @@ try {
         console.log(`Server running at http://${host}:${port}`);
         console.log(`Photo directory: ${photoDir}`);
     });
+
 } catch (error) {
     console.error('Database connection failed:', error.message);
     process.exit(1);
