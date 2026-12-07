@@ -571,7 +571,7 @@ app.use((error, req, res, next) => {
 try {
     await db.one('SELECT 1 AS connected');
 
-    console.log('Database connected');
+    console.log('Inventory database connected');
 
     app.listen(port, host, () => {
         console.log(`Server running at http://${host}:${port}`);

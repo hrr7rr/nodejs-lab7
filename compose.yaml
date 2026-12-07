@@ -1,12 +1,14 @@
 services:
   app:
     build: .
+
     env_file:
       - .env
 
     command:
       - npm
-      - start
+      - run
+      - dev
       - --
       - --host
       - "${HOST}"
@@ -17,8 +19,11 @@ services:
 
     ports:
       - "${PORT}:${PORT}"
+      - "127.0.0.1:9229:9229"
 
     volumes:
+      - .:/app
+      - /app/node_modules
       - photo_data:/app/photos
 
     depends_on:

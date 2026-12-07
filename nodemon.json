@@ -1,0 +1,12 @@
+{
+    "watch": [
+	"server.js",
+	"openapi.yaml",
+	"public"
+    ],
+    "ext": "js,yaml,html",
+    "ignore": [
+	"photos/*",
+	"node_modules/*"
+    ]
+}
